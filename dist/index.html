@@ -23,12 +23,14 @@
       <a href="#search?type=problem" data-nav="problem">Luyện tập</a>
     </nav>
     <div class="header-tools">
+      <button class="icon-button mobile-search-button" id="mobile-search-button" type="button" aria-label="Tìm trong tài liệu"><span class="search-symbol" aria-hidden="true"></span></button>
       <a class="pdf-button" href="LT-VMO-2027.pdf" target="_blank" rel="noopener">Tài liệu PDF</a>
       <button class="icon-button" id="theme-button" type="button" aria-label="Bật giao diện tối" title="Đổi giao diện"><span aria-hidden="true">☾</span></button>
     </div>
   </header>
 
   <div class="layout">
+    <button class="sidebar-overlay" id="sidebar-overlay" type="button" tabindex="-1" aria-label="Đóng mục lục" hidden></button>
     <aside class="sidebar" id="sidebar" aria-label="Mục lục"></aside>
     <main class="main" id="main-content" tabindex="-1">
       <h1>Thư viện Toán VMO 2027</h1>
@@ -36,5 +38,14 @@
       <noscript>Bật JavaScript để tra cứu và hiển thị công thức. <a href="LT-VMO-2027.pdf">Mở tài liệu PDF</a>.</noscript>
     </main>
   </div>
+  <dialog id="figure-viewer" aria-labelledby="figure-title">
+    <div class="figure-toolbar">
+      <h2 id="figure-title">Hình minh họa</h2>
+      <button type="button" class="icon-button" id="figure-zoom" aria-label="Phóng to" aria-pressed="false">+</button>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Đóng hình" autofocus>×</button></form>
+    </div>
+    <div class="figure-stage" tabindex="0" role="region" aria-label="Hình minh họa có thể cuộn"><img alt=""></div>
+    <p id="figure-caption"></p>
+  </dialog>
 </body>
 </html>

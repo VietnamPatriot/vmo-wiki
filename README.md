@@ -6,6 +6,8 @@ A Vietnamese revision wiki for the eight parts of the LT-VMO-2027 book. It index
 
 Open `dist/index.html` in a browser. Search, diagrams, the PDF, both themes, and KaTeX are bundled and work offline. Use **Ctrl+K** or **/** to focus search. Search accepts Vietnamese with or without accents.
 
+On a phone, tap the menu to browse chapters or the search icon to search from any page. Tap a figure to open it, then use **+** to enlarge it and drag to see the rest. Wide formulas and tables scroll within the article.
+
 ## Rebuild the book index
 
 With Node.js 20 or newer, run this from the project directory:
@@ -15,6 +17,18 @@ node scripts/build.mjs
 ```
 
 The script reads `../LT-VMO-2027/LT-VMO-2027` by default. Pass your LT-VMO-2027 directory as the first argument if it lives elsewhere. It follows the main `.tex` file’s eight data inputs, uses the `.toc` and `.aux` for numbering and PDF pages, and extracts the illustrations from the companion `.docx`. Commit the updated files in `dist/` along with any script changes.
+
+## Regenerate the TikZ illustrations
+
+The figures in `scripts/figures.mjs` are paired with source book labels or worked-example numbers. To compile them into bundled SVGs and refresh the index, run:
+
+```sh
+npm ci
+npm run figures
+node scripts/build.mjs
+```
+
+The build uses [Node-TikZJax](https://github.com/prinsss/node-tikzjax). The site loads the compiled assets locally.
 
 ## GitHub Pages
 

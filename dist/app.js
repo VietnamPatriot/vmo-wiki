@@ -7,10 +7,15 @@
   const sidebar = document.querySelector('#sidebar');
   const themeButton = document.querySelector('#theme-button');
   const menuButton = document.querySelector('#menu-button');
+  const sidebarOverlay = document.querySelector('#sidebar-overlay');
+  const mobileLayout = matchMedia('(max-width: 760px)');
+  const figureViewer = document.querySelector('#figure-viewer');
+  const figureStage = figureViewer.querySelector('.figure-stage');
+  const figureZoom = document.querySelector('#figure-zoom');
   const sectionKinds = ['chapter', 'section', 'subsection', 'subsubsection'];
   const filters = {
     all: 'Tất cả', chapter: 'Chương', section: 'Mục', dinhly: 'Định lý', bode: 'Bổ đề',
-    theory: 'Định lý và bổ đề', vd: 'Ví dụ', problem: 'Bài tập', method: 'Phương pháp', notes: 'Ghi chú'
+    theory: 'Định lý và bổ đề', vd: 'Ví dụ', problem: 'Bài tập', geometry: 'Hình học có hình', method: 'Phương pháp', notes: 'Ghi chú'
   };
   const pageSize = 24;
   let resultsLimit = pageSize;
@@ -65,6 +70,9 @@
     sidebar.classList.remove('is-open');
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.setAttribute('aria-label', 'Mở mục lục');
+    sidebarOverlay.hidden = true;
+    main.inert = false;
+    document.body.classList.remove('menu-open');
   }
 
   menuButton.addEventListener('click', () => {
@@ -74,7 +82,29 @@
       sidebar.classList.add('is-open');
       menuButton.setAttribute('aria-expanded', 'true');
       menuButton.setAttribute('aria-label', 'Đóng mục lục');
+      sidebarOverlay.hidden = false;
+      main.inert = true;
+      document.body.classList.add('menu-open');
+      (sidebar.querySelector('[aria-current]') || sidebar.querySelector('a'))?.focus();
     }
+  });
+  sidebarOverlay.addEventListener('click', () => {
+    closeMenu();
+    menuButton.focus();
+  });
+  mobileLayout.addEventListener('change', closeMenu);
+
+  function setFigureZoom(zoomed) {
+    figureStage.classList.toggle('zoomed', zoomed);
+    figureZoom.setAttribute('aria-pressed', String(zoomed));
+    figureZoom.setAttribute('aria-label', zoomed ? 'Thu nhỏ' : 'Phóng to');
+    figureZoom.textContent = zoomed ? '−' : '+';
+    figureStage.scrollTo(0, 0);
+  }
+
+  figureZoom.addEventListener('click', () => setFigureZoom(!figureStage.classList.contains('zoomed')));
+  figureViewer.addEventListener('click', event => {
+    if (event.target === figureViewer) figureViewer.close();
   });
 
   function drawHero() {
@@ -171,7 +201,7 @@
   function searchForm(query = '', type = 'all') {
     return `<form class="search-form" role="search" data-type="${type}">
       <span class="search-symbol" aria-hidden="true"></span>
-      <input type="search" name="q" id="search-input" aria-label="Tìm trong tài liệu" autocomplete="off" value="${escape(query)}" placeholder="Tìm định lý, chủ đề, bài toán…">
+      <input type="search" name="q" id="search-input" aria-label="Tìm trong tài liệu" enterkeyhint="search" autocomplete="off" value="${escape(query)}" placeholder="Tìm định lý, chủ đề, bài toán…">
       <kbd aria-hidden="true">Ctrl K</kbd><button class="search-button" type="submit">Tìm kiếm</button>
     </form>`;
   }
@@ -240,7 +270,8 @@
 
   function renderPart(part) {
     return `${breadcrumbs(part)}
-      <section class="page-intro"><p class="eyebrow">Phần ${part.number} · ${part.children.length} chương</p><h1 class="page-title">${part.heading}</h1></section>
+      <section class="page-intro"><p class="eyebrow">Phần ${part.number} · ${part.children.length} chương</p><h1 class="page-title">${part.heading}</h1>
+      ${part.id === 'p8' ? `<a class="pdf-button figure-index-link" href="${searchHref('geometry')}">Xem các cấu hình có hình TikZ</a>` : ''}</section>
       ${directory(part.children.map(id => items.get(id)))}${footer()}`;
   }
 
@@ -265,6 +296,7 @@
   function filterMatch(item, type) {
     if (type === 'all') return true;
     if (type === 'problem') return item.hasSolution;
+    if (type === 'geometry') return item.part === 'p8' && item.hasTikz;
     if (type === 'theory') return ['dinhly', 'bode'].includes(item.kind);
     if (type === 'section') return sectionKinds.includes(item.kind) && item.kind !== 'chapter';
     if (type === 'method') return ['phuongphap', 'dangbai'].includes(item.kind);
@@ -308,8 +340,9 @@
 
   function renderSearch(route) {
     const practice = route.type === 'problem';
+    const title = practice ? 'Bài tập có lời giải' : route.type === 'geometry' ? 'Cấu hình hình học' : 'Tra cứu tài liệu';
     return `<section class="search-page">
-      <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${practice ? 'Bài tập có lời giải' : 'Tra cứu tài liệu'}</h1>${practice ? '<p class="source-meta">Các ví dụ trong sách, với lời giải được thu gọn để bạn tự làm trước.</p>' : ''}</div>
+      <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${title}</h1>${practice ? '<p class="source-meta">Các ví dụ trong sách, với lời giải được thu gọn để bạn tự làm trước.</p>' : ''}</div>
       ${searchForm(route.query, route.type)}
       <div class="filter-bar" role="group" aria-label="Loại nội dung">${Object.entries(filters).map(([key, name]) => `<button type="button" data-filter="${key}" aria-pressed="${key === route.type}">${name}</button>`).join('')}</div>
       <p class="results-count" role="status"></p><div class="results"></div>
@@ -355,6 +388,18 @@
   });
 
   main.addEventListener('click', event => {
+    const figureButton = event.target.closest('[data-figure]');
+    if (figureButton) {
+      const source = figureButton.querySelector('img');
+      const image = figureStage.querySelector('img');
+      const caption = figureViewer.querySelector('#figure-caption');
+      image.src = source.src;
+      image.alt = source.alt;
+      caption.textContent = figureButton.nextElementSibling?.textContent ?? '';
+      caption.hidden = !caption.textContent;
+      setFigureZoom(false);
+      figureViewer.showModal();
+    }
     const filter = event.target.closest('[data-filter]');
     if (filter) navigate(searchHref(filter.dataset.filter, main.querySelector('#search-input').value.trim()));
     const more = event.target.closest('.load-more');
@@ -374,6 +419,21 @@
     main.focus();
   });
 
+  function focusSearch() {
+    if (figureViewer.open) return;
+    closeMenu();
+    const input = document.querySelector('#search-input');
+    if (input) input.focus();
+    else {
+      // Keep the input focus within the original tap so phone keyboards open.
+      history.pushState(null, '', '#search');
+      render({ focus: true });
+      document.querySelector('#search-input').focus();
+    }
+  }
+
+  document.querySelector('#mobile-search-button').addEventListener('click', focusSearch);
+
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
       closeMenu();
@@ -383,12 +443,7 @@
     const slash = event.key === '/' && !event.target.closest('input, textarea, [contenteditable]');
     if (!shortcut && !slash) return;
     event.preventDefault();
-    const input = document.querySelector('#search-input');
-    if (input) input.focus();
-    else {
-      navigate('#search');
-      addEventListener('hashchange', () => document.querySelector('#search-input')?.focus(), { once: true });
-    }
+    focusSearch();
   });
 
   addEventListener('hashchange', () => render({ focus: true }));

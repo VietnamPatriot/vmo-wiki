@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { argument, escapeHtml, plain, renderTex, stripComments } from './tex.mjs';
+import { figures as tikzFigures } from './figures.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(process.argv[2] ?? join(root, '../LT-VMO-2027/LT-VMO-2027'));
@@ -74,6 +75,7 @@ function extractFigures() {
 }
 
 const figures = extractFigures();
+const tikzByTarget = new Map(tikzFigures.map(figure => [figure.target, figure]));
 const unknown = new Set();
 const parts = [];
 const entries = [];
@@ -105,7 +107,8 @@ function addBody(section, body, counters) {
     };
     section.children.push(id);
     entries.push(entry);
-    blocks.push({ entry, tex });
+    const figureKey = label || (kind === 'vd' ? `ex:${number}` : `${kind}:${chapterNumber}`);
+    blocks.push({ entry, tex, figureKey });
   }
   while ((marker = markers.exec(body))) {
     add('text', '', body.slice(cursor, marker.index));
@@ -179,16 +182,33 @@ for (const match of main.matchAll(/^\\part(?=\{)/gm)) {
   }
 }
 
-for (const { entry, tex } of blocks) {
+function diagramHtml(path, description, caption = '') {
+  return `<figure class="book-figure"><button type="button" class="figure-button" data-figure aria-label="Phóng to hình: ${escapeHtml(description)}"><img src="${path}" loading="lazy" alt="${escapeHtml(description)}"></button>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
+}
+
+for (const { entry, tex, figureKey } of blocks) {
   entry.body = renderTex(tex, {
     references, unknown,
     diagram() {
       const path = figures[figureNumber++];
       if (!path) throw new Error('A TikZ figure has no matching DOCX image');
-      return `<figure><img src="${path}" loading="lazy" alt="Hình minh họa: ${escapeHtml(plain(entry.title || entry.label))}"></figure>`;
+      return diagramHtml(path, plain(entry.title || entry.label));
     }
   });
+  const figure = tikzByTarget.get(figureKey);
+  if (figure) {
+    const path = `figures/tikz/${figure.name}.svg`;
+    if (!existsSync(join(dist, path))) throw new Error(`Run npm run figures to create ${path}`);
+    const html = diagramHtml(path, figure.caption, figure.caption);
+    const solution = '<details class="solution">';
+    entry.hasTikz = true;
+    entry.body = entry.kind === 'vd' && entry.body.includes(solution)
+      ? entry.body.replace(solution, `${html}${solution}`)
+      : `${html}${entry.body}`;
+    tikzByTarget.delete(figureKey);
+  }
 }
+if (tikzByTarget.size) throw new Error(`Unmatched TikZ targets: ${[...tikzByTarget.keys()].join(', ')}`);
 if (figureNumber !== figures.length) throw new Error('The number of DOCX figures does not match the TeX sources');
 if (entries.some(entry => !entry.page)) throw new Error('Missing table-of-contents page');
 
@@ -204,5 +224,5 @@ const stats = {
 
 copyFileSync(join(source, 'LT-VMO-2027.pdf'), join(dist, 'LT-VMO-2027.pdf'));
 writeFileSync(join(dist, 'corpus.js'), `window.VMO = ${JSON.stringify({ parts, entries, stats })};\n`);
-console.log(`Indexed ${entries.length} entries in ${parts.length} parts, with ${figures.length} source figures.`, stats);
+console.log(`Indexed ${entries.length} entries in ${parts.length} parts, with ${figures.length} source figures and ${tikzFigures.length} new TikZ illustrations.`, stats);
 if (unknown.size) console.log('Other TeX commands preserved:', [...unknown].join(', '));

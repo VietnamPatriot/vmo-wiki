@@ -45,7 +45,7 @@ const spacingCommands = new Set(['small', 'footnotesize', 'scriptsize', 'normals
 function math(tex, display = false) {
   const tag = display ? 'div' : 'span';
   const value = escapeHtml(tex.trim());
-  return `<${tag} class="${display ? 'display-math ' : ''}math" data-tex="${value}">${value}</${tag}>`;
+  return `<${tag} class="${display ? 'display-math' : 'inline-math'} math" data-tex="${value}">${value}</${tag}>`;
 }
 
 function indexOfDelimiter(source, delimiter, start) {
@@ -57,7 +57,7 @@ function indexOfDelimiter(source, delimiter, start) {
 function table(source, context) {
   const rows = source.replace(/\\(?:hline|toprule|midrule|bottomrule)\b/g, '')
     .split(/\\\\(?:\[[^\]]*\])?/).map(row => row.trim()).filter(Boolean);
-  return `<div class="table-scroll"><table>${rows.map((row, index) => {
+  return `<div class="table-scroll" role="region" aria-label="Bảng kiến thức" tabindex="0"><table>${rows.map((row, index) => {
     const tag = index === 0 ? 'th' : 'td';
     const scope = index === 0 ? ' scope="col"' : '';
     return `<tr>${row.split(/(?<!\\)&/).map(cell => `<${tag}${scope}>${renderTex(cell, context)}</${tag}>`).join('')}</tr>`;

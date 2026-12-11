@@ -1,0 +1,11 @@
+{
+  "name": "vmo-wiki",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "figures": "node scripts/render-figures.mjs"
+  },
+  "devDependencies": {
+    "node-tikzjax": "1.0.5"
+  }
+}
