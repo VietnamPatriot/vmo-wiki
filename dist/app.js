@@ -2,6 +2,7 @@
   'use strict';
 
   const { parts, entries, stats } = window.VMO;
+  const practice = window.VMOPractice;
   const items = new Map([...parts, ...entries].map(item => [item.id, item]));
   const main = document.querySelector('main');
   const sidebar = document.querySelector('#sidebar');
@@ -218,6 +219,7 @@
       <p class="side-label">Chuyên đề</p>
       <nav aria-label="Chuyên đề">${parts.map(part => `<a href="#${part.id}"${part.id === activePart ? ' aria-current="location"' : ''}><span class="side-num">${part.number}</span>${escape(part.short)}</a>`).join('')}</nav>
       <hr class="side-divider">
+      <a class="source-link" href="#vmo"${route.id === 'vmo' || route.id.startsWith('vmo/') ? ' aria-current="location"' : ''}><span class="side-num" aria-hidden="true">VMO</span>Đề thi VMO</a>
       <a class="source-link" href="#search?type=problem"${route.id === 'search' && route.type === 'problem' ? ' aria-current="page"' : ''}><span class="side-num" aria-hidden="true">≡</span>Bài tập có lời giải</a>
       <a class="source-link" href="LT-VMO-2027.pdf" target="_blank" rel="noopener"><span class="side-num" aria-hidden="true">PDF</span>Tài liệu gốc</a>`;
   }
@@ -326,13 +328,15 @@
     const found = findEntries(route.type, route.query);
     const results = main.querySelector('.results');
     const status = main.querySelector('.results-count');
-    status.textContent = `${found.length.toLocaleString('vi')} kết quả${route.query ? ` cho “${route.query.trim()}”` : ''}`;
+    const exam = practice.find(route.query);
+    main.querySelector('.exam-search-result').innerHTML = exam ? `<a class="result" href="${exam.href}"><span class="meta">Đề thi VMO</span><strong>${escape(exam.title)}</strong></a>` : '';
+    status.textContent = `${(found.length + Number(Boolean(exam))).toLocaleString('vi')} kết quả${route.query ? ` cho “${route.query.trim()}”` : ''}`;
     results.innerHTML = found.length ? found.slice(0, resultsLimit).map(item => `
       <a class="result" href="#${item.id}">
         <span class="meta">${escape(route.type === 'problem' ? `Bài tập · Ví dụ ${item.number}` : label(item))} · ${escape(items.get(item.part).short)}${item.page && item.exactSource !== false ? ` · tr. ${item.page}` : ''}</span>
         <strong>${item.heading || escape(label(item))}</strong>
         ${item.snippet ? `<p>${escape(item.snippet)}</p>` : ''}
-      </a>`).join('') : '<p class="empty">Không tìm thấy nội dung phù hợp. Thử từ khóa ngắn hơn hoặc chọn bộ lọc khác.</p>';
+      </a>`).join('') : exam ? '' : '<p class="empty">Không tìm thấy nội dung phù hợp. Thử từ khóa ngắn hơn hoặc chọn bộ lọc khác.</p>';
     const more = main.querySelector('.load-more');
     more.hidden = found.length <= resultsLimit;
     renderMath(results);
@@ -345,7 +349,7 @@
       <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${title}</h1>${practice ? '<p class="source-meta">Các ví dụ trong sách, với lời giải được thu gọn để bạn tự làm trước.</p>' : ''}</div>
       ${searchForm(route.query, route.type)}
       <div class="filter-bar" role="group" aria-label="Loại nội dung">${Object.entries(filters).map(([key, name]) => `<button type="button" data-filter="${key}" aria-pressed="${key === route.type}">${name}</button>`).join('')}</div>
-      <p class="results-count" role="status"></p><div class="results"></div>
+      <div class="exam-search-result"></div><p class="results-count" role="status"></p><div class="results"></div>
       <button type="button" class="pdf-button load-more" hidden>Xem thêm kết quả</button>
     </section>${footer()}`;
   }
@@ -353,15 +357,17 @@
   function render({ focus = false } = {}) {
     const route = currentRoute();
     const item = items.get(route.id);
+    const examPage = practice.getPage(route.id);
     resultsLimit = pageSize;
     closeMenu();
     sidebarHtml(route, item);
     for (const link of document.querySelectorAll('[data-nav]')) {
-      const section = route.type === 'problem' && route.id === 'search' ? 'problem' : 'home';
+      const section = examPage ? 'vmo' : route.type === 'problem' && route.id === 'search' ? 'problem' : 'home';
       if (link.dataset.nav === section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    if (route.id === 'home' || route.id === 'main-content') main.innerHTML = renderHome();
+    if (examPage) main.innerHTML = examPage.html;
+    else if (route.id === 'home' || route.id === 'main-content') main.innerHTML = renderHome();
     else if (route.id === 'search') {
       main.innerHTML = renderSearch(route);
       updateResults(route);
@@ -369,7 +375,7 @@
     else main.innerHTML = `<h1 class="page-title">Không tìm thấy mục</h1><p><a class="pdf-button" href="#home">Về thư viện</a></p>`;
     renderMath(main);
     drawHero();
-    document.title = item ? `${plainTitle(item.title || label(item))} · VMO 2027` : `${route.id === 'search' ? 'Tra cứu tài liệu' : 'Thư viện Toán'} · VMO 2027`;
+    document.title = `${examPage?.title ?? (item ? plainTitle(item.title || label(item)) : route.id === 'search' ? 'Tra cứu tài liệu' : 'Thư viện Toán')} · VMO 2027`;
     if (focus) {
       main.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -386,6 +392,8 @@
     event.preventDefault();
     navigate(searchHref(event.target.dataset.type, new FormData(event.target).get('q').trim()));
   });
+
+  main.addEventListener('toggle', practice.preview, true);
 
   main.addEventListener('click', event => {
     const figureButton = event.target.closest('[data-figure]');

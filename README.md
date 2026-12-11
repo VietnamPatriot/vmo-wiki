@@ -8,6 +8,12 @@ Open `dist/index.html` in a browser. Search, diagrams, the PDF, both themes, and
 
 On a phone, tap the menu to browse chapters or the search icon to search from any page. Tap a figure to open it, then use **+** to enlarge it and drag to see the rest. Wide formulas and tables scroll within the article.
 
+## VMO past papers
+
+**Đề VMO** lists the 69 problems from the 20 sessions of VMO 2017–2026. The year is the ending year of the corresponding school year. Each problem points to the original Ministry paper so the Vietnamese wording, notation, and figures can be read exactly as issued. Opening the scans and published solutions requires internet access. The archive, navigation, and its inline LaTeX proofs also work offline.
+
+The problem-to-paper and solution references live in `scripts/vmo-exams.mjs`. Selected short proofs live in `scripts/vmo-proofs.mjs`. Run `node scripts/build.mjs` after changing either file.
+
 ## Rebuild the book index
 
 With Node.js 20 or newer, run this from the project directory:

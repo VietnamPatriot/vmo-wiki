@@ -4,6 +4,8 @@ import { resolve, join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { argument, escapeHtml, plain, renderTex, stripComments } from './tex.mjs';
 import { figures as tikzFigures } from './figures.mjs';
+import { assembleExams } from './vmo-exams.mjs';
+import { proofs } from './vmo-proofs.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(process.argv[2] ?? join(root, '../LT-VMO-2027/LT-VMO-2027'));
@@ -224,5 +226,6 @@ const stats = {
 
 copyFileSync(join(source, 'LT-VMO-2027.pdf'), join(dist, 'LT-VMO-2027.pdf'));
 writeFileSync(join(dist, 'corpus.js'), `window.VMO = ${JSON.stringify({ parts, entries, stats })};\n`);
+writeFileSync(join(dist, 'vmo-exams.js'), `window.VMO_EXAMS = ${JSON.stringify(assembleExams(proofs, renderTex))};\n`);
 console.log(`Indexed ${entries.length} entries in ${parts.length} parts, with ${figures.length} source figures and ${tikzFigures.length} new TikZ illustrations.`, stats);
 if (unknown.size) console.log('Other TeX commands preserved:', [...unknown].join(', '));
