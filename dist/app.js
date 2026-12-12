@@ -3,7 +3,8 @@
 
   const { parts, entries, stats } = window.VMO;
   const practice = window.VMOPractice;
-  const items = new Map([...parts, ...entries].map(item => [item.id, item]));
+  const olympiad = window.VMO_OLYMPIAD;
+  const items = new Map([...parts, ...entries, ...olympiad].map(item => [item.id, item]));
   const main = document.querySelector('main');
   const sidebar = document.querySelector('#sidebar');
   const themeButton = document.querySelector('#theme-button');
@@ -16,8 +17,9 @@
   const sectionKinds = ['chapter', 'section', 'subsection', 'subsubsection'];
   const filters = {
     all: 'Tất cả', chapter: 'Chương', section: 'Mục', dinhly: 'Định lý', bode: 'Bổ đề',
-    theory: 'Định lý và bổ đề', vd: 'Ví dụ', problem: 'Bài tập', geometry: 'Hình học có hình', method: 'Phương pháp', notes: 'Ghi chú'
+    theory: 'Định lý và bổ đề', vd: 'Ví dụ', problem: 'Bài tập', olympiad: 'Bài Olympic', geometry: 'Hình học có hình', method: 'Phương pháp', notes: 'Ghi chú'
   };
+  const isPractice = type => type === 'problem' || type === 'olympiad';
   const pageSize = 24;
   let resultsLimit = pageSize;
 
@@ -27,17 +29,19 @@
 
   const fold = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
   const plainTitle = value => String(value ?? '').replace(/\\(?:mathbb|text|mathrm)\b/g, '').replace(/[$\\{}]/g, '');
-  const searchIndex = entries.filter(item => item.kind !== 'text').map(item => ({
+  const label = item => item.label + (item.number ? ' ' + item.number : '');
+  const searchIndex = [...entries, ...olympiad].filter(item => item.kind !== 'text').map(item => ({
     item,
-    title: fold(`${item.title} ${item.label} ${item.number}${item.hasSolution ? ' bài tập bài toán' : ''}`),
-    context: fold(`${items.get(item.chapter)?.title ?? ''} ${items.get(item.part).title} ${item.file}`),
+    title: fold(`${(item.title ?? '').replaceAll(' · ', ' ')} ${item.originalTitle ?? ''} ${label(item)}${item.hasSolution || item.kind === 'olympiad' ? ' bài tập bài toán' : ''}`),
+    context: fold(`${items.get(item.chapter)?.title ?? ''} ${items.get(item.part).title} ${item.file ?? ''}`),
     detail: fold(item.searchText)
   }));
 
-  function searchHref(type = 'all', query = '') {
+  function searchHref(type = 'all', query = '', topic = '') {
     const params = new URLSearchParams();
     if (type !== 'all') params.set('type', type);
     if (query) params.set('q', query);
+    if (isPractice(type) && topic) params.set('topic', topic);
     return params.size ? `#search?${params}` : '#search';
   }
 
@@ -45,7 +49,9 @@
     const [id = 'home', query = ''] = location.hash.slice(1).split('?');
     const params = new URLSearchParams(query);
     const requestedType = params.get('type');
-    return { id: id || 'home', query: params.get('q') ?? '', type: Object.hasOwn(filters, requestedType) ? requestedType : 'all' };
+    const type = Object.hasOwn(filters, requestedType) ? requestedType : 'all';
+    const topic = params.get('topic');
+    return { id: id || 'home', query: params.get('q') ?? '', type, topic: isPractice(type) && items.get(topic)?.short ? topic : '' };
   }
 
   function readTheme() {
@@ -180,7 +186,27 @@
     context.fillText('x² + y² = 1', cx, cy + radius * 1.54);
   }
 
-  addEventListener('resize', drawHero);
+  function fitInlineMath(root = main) {
+    for (const element of root.querySelectorAll('.inline-math')) {
+      if (!element.clientWidth) continue;
+      let scrollable = false;
+      if (element.scrollWidth > element.clientWidth + 1) {
+        // A glyph can extend past its box even when the formula fits.
+        const right = element.getBoundingClientRect().right - element.scrollLeft;
+        scrollable = Array.from(element.querySelectorAll('.katex-html > .katex-base'))
+          .some(base => base.getBoundingClientRect().right > right + 1);
+      }
+      element.classList.toggle('scrollable-math', scrollable);
+      if (scrollable) element.tabIndex = 0;
+      else element.removeAttribute('tabindex');
+    }
+  }
+
+  addEventListener('resize', () => {
+    drawHero();
+    fitInlineMath();
+  });
+  document.fonts.addEventListener('loadingdone', () => fitInlineMath());
 
   function renderMath(root) {
     if (!window.katex) return;
@@ -197,6 +223,7 @@
       });
       element.removeAttribute('data-tex');
     }
+    fitInlineMath(root);
   }
 
   function searchForm(query = '', type = 'all') {
@@ -220,7 +247,7 @@
       <nav aria-label="Chuyên đề">${parts.map(part => `<a href="#${part.id}"${part.id === activePart ? ' aria-current="location"' : ''}><span class="side-num">${part.number}</span>${escape(part.short)}</a>`).join('')}</nav>
       <hr class="side-divider">
       <a class="source-link" href="#vmo"${route.id === 'vmo' || route.id.startsWith('vmo/') ? ' aria-current="location"' : ''}><span class="side-num" aria-hidden="true">VMO</span>Đề thi VMO</a>
-      <a class="source-link" href="#search?type=problem"${route.id === 'search' && route.type === 'problem' ? ' aria-current="page"' : ''}><span class="side-num" aria-hidden="true">≡</span>Bài tập có lời giải</a>
+      <a class="source-link" href="#search?type=problem"${route.id === 'search' && isPractice(route.type) ? ' aria-current="page"' : ''}><span class="side-num" aria-hidden="true">≡</span>Luyện tập</a>
       <a class="source-link" href="LT-VMO-2027.pdf" target="_blank" rel="noopener"><span class="side-num" aria-hidden="true">PDF</span>Tài liệu gốc</a>`;
   }
 
@@ -243,11 +270,9 @@
     <nav class="quick-links" aria-label="Tra cứu theo loại nội dung">
       <a href="${searchHref('section')}"><strong>Mục lục kiến thức</strong><span>${stats.sections} mục và tiểu mục</span></a>
       <a href="${searchHref('theory')}"><strong>Định lý và bổ đề</strong><span>${stats.theory} định lý và bổ đề trong sách</span></a>
-      <a href="${searchHref('problem')}"><strong>Bài tập có lời giải</strong><span>${stats.problems} bài toán để tự luyện</span></a>
+      <a href="${searchHref('problem')}"><strong>Luyện tập</strong><span>${stats.problems + olympiad.length} bài toán để tự luyện</span></a>
     </nav>${footer()}`;
   }
-
-  const label = item => `${item.label}${item.number ? ` ${item.number}` : ''}`;
 
   function breadcrumbs(item) {
     const links = [];
@@ -273,7 +298,8 @@
   function renderPart(part) {
     return `${breadcrumbs(part)}
       <section class="page-intro"><p class="eyebrow">Phần ${part.number} · ${part.children.length} chương</p><h1 class="page-title">${part.heading}</h1>
-      ${part.id === 'p8' ? `<a class="pdf-button figure-index-link" href="${searchHref('geometry')}">Xem các cấu hình có hình TikZ</a>` : ''}</section>
+      <div class="topic-actions"><a class="pdf-button" href="${searchHref('problem', '', part.id)}">Luyện tập chuyên đề</a>
+      ${part.id === 'p8' ? `<a class="pdf-button" href="${searchHref('geometry')}">Xem các cấu hình có hình TikZ</a>` : ''}</div></section>
       ${directory(part.children.map(id => items.get(id)))}${footer()}`;
   }
 
@@ -282,6 +308,7 @@
     const headings = children.filter(child => sectionKinds.includes(child.kind));
     const blocks = children.filter(child => !sectionKinds.includes(child.kind));
     const isStructure = sectionKinds.includes(item.kind);
+    const related = item.kind === 'chapter' ? olympiad.filter(problem => problem.parent === item.id) : [];
     return `<article class="reader">
       ${breadcrumbs(item)}
       <div class="page-intro"><p class="eyebrow">${escape(label(item))}</p><h1 class="page-title">${item.heading || escape(label(item))}</h1>${pdfLink(item)}</div>
@@ -292,12 +319,25 @@
           <h2 id="${block.id}"><a href="#${block.id}">${block.heading || escape(block.label)}</a></h2>
           ${block.body ? `<div class="entry-body">${block.body}</div>` : ''}
         </section>`).join('') : (item.body ? `<div class="entry-body reader-block">${item.body}</div>` : `<p class="source-meta"><a href="#${item.parent}">Xem ví dụ trong mục này</a></p>`)}
+      ${related.length ? `<section aria-labelledby="related-problems"><div class="section-heading"><h2 id="related-problems">Bài tập Olympic</h2></div>${directory(related)}</section>` : ''}
     </article>${footer()}`;
+  }
+
+  function renderOlympiad(item) {
+    return `<article class="reader">
+      ${breadcrumbs(item)}
+      <div class="page-intro"><p class="eyebrow">${item.label} · ${escape(items.get(item.part).short)}</p><h1 class="page-title">${item.heading}</h1>
+      <p class="source-meta"><a href="${escape(item.source)}" target="_blank" rel="noopener">Kho đề gốc</a></p></div>
+      <section class="reader-block" aria-labelledby="olympiad-statement"><h2 id="olympiad-statement">Đề bài</h2>
+      <div class="entry-body">${item.body}${item.notation ? `<p class="source-meta">${item.notation}</p>` : ''}</div>
+      <details class="solution"><summary>Gợi ý phương pháp</summary><div>${escape(item.techniques)}</div></details></section>
+      <a class="pdf-button" href="${searchHref('olympiad', '', item.part)}">Xem thêm bài Olympic cùng chuyên đề</a>
+    </article>`;
   }
 
   function filterMatch(item, type) {
     if (type === 'all') return true;
-    if (type === 'problem') return item.hasSolution;
+    if (type === 'problem') return item.hasSolution || item.kind === 'olympiad';
     if (type === 'geometry') return item.part === 'p8' && item.hasTikz;
     if (type === 'theory') return ['dinhly', 'bode'].includes(item.kind);
     if (type === 'section') return sectionKinds.includes(item.kind) && item.kind !== 'chapter';
@@ -306,12 +346,12 @@
     return item.kind === type;
   }
 
-  function findEntries(type, query) {
+  function findEntries({ type, query, topic }) {
     const normalized = fold(query);
     const words = normalized.split(' ').filter(Boolean);
     const matches = [];
     for (const { item, title, context, detail } of searchIndex) {
-      if (!filterMatch(item, type)) continue;
+      if (!filterMatch(item, type) || (topic && item.part !== topic)) continue;
       let score = normalized && title.includes(normalized) ? 8 : 0;
       for (const word of words) {
         if (title.includes(word)) score += 5;
@@ -325,15 +365,15 @@
   }
 
   function updateResults(route) {
-    const found = findEntries(route.type, route.query);
+    const found = findEntries(route);
     const results = main.querySelector('.results');
     const status = main.querySelector('.results-count');
-    const exam = practice.find(route.query);
+    const exam = route.topic || route.type === 'olympiad' ? null : practice.find(route.query);
     main.querySelector('.exam-search-result').innerHTML = exam ? `<a class="result" href="${exam.href}"><span class="meta">Đề thi VMO</span><strong>${escape(exam.title)}</strong></a>` : '';
     status.textContent = `${(found.length + Number(Boolean(exam))).toLocaleString('vi')} kết quả${route.query ? ` cho “${route.query.trim()}”` : ''}`;
     results.innerHTML = found.length ? found.slice(0, resultsLimit).map(item => `
       <a class="result" href="#${item.id}">
-        <span class="meta">${escape(route.type === 'problem' ? `Bài tập · Ví dụ ${item.number}` : label(item))} · ${escape(items.get(item.part).short)}${item.page && item.exactSource !== false ? ` · tr. ${item.page}` : ''}</span>
+        <span class="meta">${escape(route.type === 'problem' && item.hasSolution ? 'Bài tập · ' + label(item) : label(item))} · ${escape(items.get(item.part).short)}${item.page && item.exactSource !== false ? ` · tr. ${item.page}` : ''}</span>
         <strong>${item.heading || escape(label(item))}</strong>
         ${item.snippet ? `<p>${escape(item.snippet)}</p>` : ''}
       </a>`).join('') : exam ? '' : '<p class="empty">Không tìm thấy nội dung phù hợp. Thử từ khóa ngắn hơn hoặc chọn bộ lọc khác.</p>';
@@ -343,12 +383,15 @@
   }
 
   function renderSearch(route) {
-    const practice = route.type === 'problem';
-    const title = practice ? 'Bài tập có lời giải' : route.type === 'geometry' ? 'Cấu hình hình học' : 'Tra cứu tài liệu';
+    const practice = isPractice(route.type);
+    const title = practice ? 'Luyện tập' : route.type === 'geometry' ? 'Cấu hình hình học' : 'Tra cứu tài liệu';
     return `<section class="search-page">
-      <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${title}</h1>${practice ? '<p class="source-meta">Các ví dụ trong sách, với lời giải được thu gọn để bạn tự làm trước.</p>' : ''}</div>
+      <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${title}</h1>${route.type === 'problem' ? '<p class="source-meta">Ví dụ có lời giải trong sách và bài tập Olympic.</p>' : ''}</div>
       ${searchForm(route.query, route.type)}
       <div class="filter-bar" role="group" aria-label="Loại nội dung">${Object.entries(filters).map(([key, name]) => `<button type="button" data-filter="${key}" aria-pressed="${key === route.type}">${name}</button>`).join('')}</div>
+      ${practice ? `<label class="topic-filter" for="practice-topic">Chuyên đề
+        <select id="practice-topic"><option value="">Tất cả chuyên đề</option>${parts.map(part => `<option value="${part.id}"${part.id === route.topic ? ' selected' : ''}>${escape(part.short)}</option>`).join('')}</select>
+      </label>` : ''}
       <div class="exam-search-result"></div><p class="results-count" role="status"></p><div class="results"></div>
       <button type="button" class="pdf-button load-more" hidden>Xem thêm kết quả</button>
     </section>${footer()}`;
@@ -360,9 +403,9 @@
     const examPage = practice.getPage(route.id);
     resultsLimit = pageSize;
     closeMenu();
-    sidebarHtml(route, item);
+    sidebarHtml(route, item ?? items.get(route.topic));
     for (const link of document.querySelectorAll('[data-nav]')) {
-      const section = examPage ? 'vmo' : route.type === 'problem' && route.id === 'search' ? 'problem' : 'home';
+      const section = examPage ? 'vmo' : (item?.kind === 'olympiad' || (route.id === 'search' && isPractice(route.type))) ? 'problem' : 'home';
       if (link.dataset.nav === section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
@@ -371,7 +414,8 @@
     else if (route.id === 'search') {
       main.innerHTML = renderSearch(route);
       updateResults(route);
-    } else if (item) main.innerHTML = item.short ? renderPart(item) : renderEntry(item);
+    } else if (item?.kind === 'olympiad') main.innerHTML = renderOlympiad(item);
+    else if (item) main.innerHTML = item.short ? renderPart(item) : renderEntry(item);
     else main.innerHTML = `<h1 class="page-title">Không tìm thấy mục</h1><p><a class="pdf-button" href="#home">Về thư viện</a></p>`;
     renderMath(main);
     drawHero();
@@ -390,10 +434,23 @@
   main.addEventListener('submit', event => {
     if (!event.target.matches('.search-form')) return;
     event.preventDefault();
-    navigate(searchHref(event.target.dataset.type, new FormData(event.target).get('q').trim()));
+    navigate(searchHref(event.target.dataset.type, new FormData(event.target).get('q').trim(), currentRoute().topic));
   });
 
-  main.addEventListener('toggle', practice.preview, true);
+  main.addEventListener('change', event => {
+    if (event.target.id === 'practice-topic') {
+      const href = searchHref(currentRoute().type, main.querySelector('#search-input').value.trim(), event.target.value);
+      if (location.hash === href) return;
+      history.pushState(null, '', href);
+      render();
+      main.querySelector('#practice-topic').focus();
+    }
+  });
+
+  main.addEventListener('toggle', event => {
+    practice.preview(event);
+    if (event.target.open) fitInlineMath(event.target);
+  }, true);
 
   main.addEventListener('click', event => {
     const figureButton = event.target.closest('[data-figure]');
@@ -409,13 +466,13 @@
       figureViewer.showModal();
     }
     const filter = event.target.closest('[data-filter]');
-    if (filter) navigate(searchHref(filter.dataset.filter, main.querySelector('#search-input').value.trim()));
+    if (filter) navigate(searchHref(filter.dataset.filter, main.querySelector('#search-input').value.trim(), currentRoute().topic));
     const more = event.target.closest('.load-more');
     if (more) {
       const firstNew = resultsLimit;
       resultsLimit += pageSize;
       updateResults(currentRoute());
-      main.querySelectorAll('.result')[firstNew]?.focus();
+      main.querySelectorAll('.results .result')[firstNew]?.focus();
     }
   });
 

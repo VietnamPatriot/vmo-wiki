@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
+    "olympiad": "node scripts/build-olympiad.mjs",
     "figures": "node scripts/render-figures.mjs"
   },
   "devDependencies": {

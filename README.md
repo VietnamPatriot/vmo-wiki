@@ -1,12 +1,20 @@
 # VMO 2027 · Thư viện Toán
 
-A Vietnamese revision wiki for the eight parts of the LT-VMO-2027 book. It indexes chapters, sections, theorems, lemmas, methods, notes, and worked examples. The practice view lists the book’s worked examples with solutions collapsed.
+A Vietnamese revision wiki for the eight parts of the LT-VMO-2027 book. It indexes chapters, sections, theorems, lemmas, methods, notes, and worked examples. **Luyện tập** includes the book’s worked examples and Vietnamese translations of Olympiad problems, with a subject filter.
 
 ## Run locally
 
 Open `dist/index.html` in a browser. Search, diagrams, the PDF, both themes, and KaTeX are bundled and work offline. Use **Ctrl+K** or **/** to focus search. Search accepts Vietnamese with or without accents.
 
 On a phone, tap the menu to browse chapters or the search icon to search from any page. Tap a figure to open it, then use **+** to enlarge it and drag to see the rest. Wide formulas and tables scroll within the article.
+
+## Update the Olympiad problems
+
+Edit the statements in `scripts/olympiad-problems.tex`. Each `% wiki:` comment identifies the wiki chapter or part where the problem appears. Run the command below to regenerate `dist/olympiad-problems.js` from the TeX and the bundled book index.
+
+~~~sh
+npm run olympiad
+~~~
 
 ## VMO past papers
 
