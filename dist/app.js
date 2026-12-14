@@ -11,6 +11,8 @@
   const menuButton = document.querySelector('#menu-button');
   const sidebarOverlay = document.querySelector('#sidebar-overlay');
   const mobileLayout = matchMedia('(max-width: 760px)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const pageTransition = document.querySelector('.page-transition');
   const figureViewer = document.querySelector('#figure-viewer');
   const figureStage = figureViewer.querySelector('.figure-stage');
   const figureZoom = document.querySelector('#figure-zoom');
@@ -22,6 +24,7 @@
   const isPractice = type => type === 'problem' || type === 'olympiad';
   const pageSize = 24;
   let resultsLimit = pageSize;
+  let activeTransition;
 
   function escape(value) {
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -54,10 +57,6 @@
     return { id: id || 'home', query: params.get('q') ?? '', type, topic: isPractice(type) && items.get(topic)?.short ? topic : '' };
   }
 
-  function readTheme() {
-    try { return localStorage.getItem('vmo-theme'); } catch { return null; }
-  }
-
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     const dark = theme === 'dark';
@@ -66,7 +65,7 @@
     drawHero();
   }
 
-  setTheme(readTheme() ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  setTheme(document.documentElement.dataset.theme);
   themeButton.addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('vmo-theme', theme); } catch { /* The current page still changes theme. */ }
@@ -128,7 +127,7 @@
     const gray = css.getPropertyValue('--strong-line').trim();
     const cx = width * .52;
     const cy = height * .49;
-    const radius = Math.min(width * .29, height * .28);
+    const radius = Math.min(width * .3, height * .3);
     const theta = Math.PI * .24;
     const x = cx + radius * Math.cos(theta);
     const y = cy - radius * Math.sin(theta);
@@ -229,7 +228,7 @@
   function searchForm(query = '', type = 'all') {
     return `<form class="search-form" role="search" data-type="${type}">
       <span class="search-symbol" aria-hidden="true"></span>
-      <input type="search" name="q" id="search-input" aria-label="Tìm trong tài liệu" enterkeyhint="search" autocomplete="off" value="${escape(query)}" placeholder="Tìm định lý, chủ đề, bài toán…">
+      <input type="search" name="q" id="search-input" aria-label="Tìm trong tài liệu" enterkeyhint="search" autocomplete="off" value="${escape(query)}" placeholder="Tìm trong tài liệu…">
       <kbd aria-hidden="true">Ctrl K</kbd><button class="search-button" type="submit">Tìm kiếm</button>
     </form>`;
   }
@@ -259,13 +258,13 @@
         <h1 id="hero-title">Ôn luyện Toán <span>VMO 2027</span></h1>
         <p>Tra cứu lý thuyết, định lý và bài toán có lời giải từ tài liệu LT-VMO-2027.</p>
         ${searchForm()}
-        <div class="suggestions"><span>Tìm nhanh</span>${suggestions.map(suggestion => `<a href="${searchHref('all', suggestion)}">${escape(suggestion)}</a>`).join('<span aria-hidden="true">·</span>')}</div>
+        <div class="suggestions"><span>Tìm nhanh</span>${suggestions.map(suggestion => `<a href="${searchHref('all', suggestion)}">${escape(suggestion)}</a>`).join('')}</div>
       </div>
       <canvas class="hero-graphic" aria-hidden="true"></canvas>
     </section>
     <section aria-labelledby="topics-title">
       <div class="section-heading"><h2 id="topics-title">Khám phá chuyên đề</h2><span>${parts.length} phần · ${stats.chapters} chương</span></div>
-      <div class="topic-grid">${parts.map(part => `<a class="topic-card" href="#${part.id}"><span class="topic-index">PHẦN ${part.number}</span><strong>${escape(part.short)}</strong><span class="topic-count">${part.children.length} chương</span></a>`).join('')}</div>
+      <div class="topic-grid">${parts.map(part => `<a class="topic-card" href="#${part.id}"><span class="topic-index">Phần ${part.number}</span><strong>${escape(part.short)}</strong><span class="topic-count">${part.children.length} chương</span></a>`).join('')}</div>
     </section>
     <nav class="quick-links" aria-label="Tra cứu theo loại nội dung">
       <a href="${searchHref('section')}"><strong>Mục lục kiến thức</strong><span>${stats.sections} mục và tiểu mục</span></a>
@@ -286,7 +285,7 @@
   }
 
   function directory(entries) {
-    return `<div class="directory">${entries.map(item => `<a class="directory-row" href="#${item.id}"><span>${escape(label(item))}</span><strong>${item.heading || escape(item.label)}</strong></a>`).join('')}</div>`;
+    return `<div class="directory">${entries.map(item => `<a class="directory-row" href="#${item.id}"><span class="directory-label">${escape(label(item))}</span><strong>${item.heading || escape(item.label)}</strong></a>`).join('')}</div>`;
   }
 
   function pdfLink(item) {
@@ -389,10 +388,15 @@
       <div class="page-intro"><p class="eyebrow">Thư viện VMO 2027</p><h1 class="page-title">${title}</h1>${route.type === 'problem' ? '<p class="source-meta">Ví dụ có lời giải trong sách và bài tập Olympic.</p>' : ''}</div>
       ${searchForm(route.query, route.type)}
       <div class="filter-bar" role="group" aria-label="Loại nội dung">${Object.entries(filters).map(([key, name]) => `<button type="button" data-filter="${key}" aria-pressed="${key === route.type}">${name}</button>`).join('')}</div>
-      ${practice ? `<label class="topic-filter" for="practice-topic">Chuyên đề
+      <div class="search-selects">
+      <label class="search-select type-filter" for="search-type">Loại nội dung
+        <select id="search-type">${Object.entries(filters).map(([key, name]) => `<option value="${key}"${key === route.type ? ' selected' : ''}>${name}</option>`).join('')}</select>
+      </label>
+      ${practice ? `<label class="search-select" for="practice-topic">Chuyên đề
         <select id="practice-topic"><option value="">Tất cả chuyên đề</option>${parts.map(part => `<option value="${part.id}"${part.id === route.topic ? ' selected' : ''}>${escape(part.short)}</option>`).join('')}</select>
       </label>` : ''}
-      <div class="exam-search-result"></div><p class="results-count" role="status"></p><div class="results"></div>
+      </div>
+      <p class="results-count" role="status"></p><div class="exam-search-result"></div><div class="results"></div>
       <button type="button" class="pdf-button load-more" hidden>Xem thêm kết quả</button>
     </section>${footer()}`;
   }
@@ -419,7 +423,7 @@
     else main.innerHTML = `<h1 class="page-title">Không tìm thấy mục</h1><p><a class="pdf-button" href="#home">Về thư viện</a></p>`;
     renderMath(main);
     drawHero();
-    document.title = `${examPage?.title ?? (item ? plainTitle(item.title || label(item)) : route.id === 'search' ? 'Tra cứu tài liệu' : 'Thư viện Toán')} · VMO 2027`;
+    document.title = `${examPage?.title ?? (item ? plainTitle(item.title || label(item)) : route.id === 'search' ? main.querySelector('h1').textContent : 'Thư viện Toán')} · VMO 2027`;
     if (focus) {
       main.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -431,20 +435,36 @@
     else location.hash = hash;
   }
 
+  function renderNavigation() {
+    activeTransition?.cancel();
+    if (!reducedMotion.matches && !document.documentElement.classList.contains('is-loading')) {
+      activeTransition = pageTransition.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: .28 }, { opacity: 0 }],
+        { duration: 180, easing: 'ease-out' }
+      );
+    }
+    render({ focus: true });
+  }
+
   main.addEventListener('submit', event => {
     if (!event.target.matches('.search-form')) return;
     event.preventDefault();
     navigate(searchHref(event.target.dataset.type, new FormData(event.target).get('q').trim(), currentRoute().topic));
   });
 
+  function changeSearchFilter(type, topic, focusSelector) {
+    const href = searchHref(type, main.querySelector('#search-input').value.trim(), topic);
+    if (location.hash === href) return;
+    history.pushState(null, '', href);
+    render();
+    main.querySelector(focusSelector)?.focus();
+  }
+
   main.addEventListener('change', event => {
-    if (event.target.id === 'practice-topic') {
-      const href = searchHref(currentRoute().type, main.querySelector('#search-input').value.trim(), event.target.value);
-      if (location.hash === href) return;
-      history.pushState(null, '', href);
-      render();
-      main.querySelector('#practice-topic').focus();
-    }
+    const { id, value } = event.target;
+    const route = currentRoute();
+    if (id === 'search-type') changeSearchFilter(value, route.topic, '#search-type');
+    if (id === 'practice-topic') changeSearchFilter(route.type, value, '#practice-topic');
   });
 
   main.addEventListener('toggle', event => {
@@ -466,7 +486,10 @@
       figureViewer.showModal();
     }
     const filter = event.target.closest('[data-filter]');
-    if (filter) navigate(searchHref(filter.dataset.filter, main.querySelector('#search-input').value.trim(), currentRoute().topic));
+    if (filter) {
+      const { filter: type } = filter.dataset;
+      changeSearchFilter(type, currentRoute().topic, `[data-filter="${type}"]`);
+    }
     const more = event.target.closest('.load-more');
     if (more) {
       const firstNew = resultsLimit;
@@ -477,7 +500,10 @@
   });
 
   sidebar.addEventListener('click', event => {
-    if (event.target.closest('a')) closeMenu();
+    if (event.target.closest('a') && sidebar.classList.contains('is-open')) {
+      closeMenu();
+      menuButton.focus();
+    }
   });
   document.querySelector('.skip-link').addEventListener('click', event => {
     event.preventDefault();
@@ -492,12 +518,12 @@
     else {
       // Keep the input focus within the original tap so phone keyboards open.
       history.pushState(null, '', '#search');
-      render({ focus: true });
+      renderNavigation();
       document.querySelector('#search-input').focus();
     }
   }
 
-  document.querySelector('#mobile-search-button').addEventListener('click', focusSearch);
+  document.querySelector('#header-search-button').addEventListener('click', focusSearch);
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
@@ -511,6 +537,9 @@
     focusSearch();
   });
 
-  addEventListener('hashchange', () => render({ focus: true }));
+  addEventListener('hashchange', renderNavigation);
   render();
+  const finishLoading = () => document.documentElement.classList.remove('is-loading');
+  if (reducedMotion.matches) finishLoading();
+  else requestAnimationFrame(() => requestAnimationFrame(finishLoading));
 })();

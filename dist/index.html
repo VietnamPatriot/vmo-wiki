@@ -6,6 +6,21 @@
   <meta name="description" content="Tra cứu chương, định lý, bổ đề và ví dụ từ tài liệu LT-VMO-2027.">
   <meta name="color-scheme" content="light dark">
   <title>VMO 2027 · Thư viện Toán</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      let savedTheme;
+      try { savedTheme = localStorage.getItem('vmo-theme'); } catch {}
+      root.dataset.theme = savedTheme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.classList.add('is-loading');
+      window.addEventListener('load', () => {
+        const fallback = document.querySelector('#startup-fallback');
+        if (!fallback) return;
+        fallback.hidden = false;
+        root.classList.remove('is-loading');
+      }, { once: true });
+    })();
+  </script>
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="vendor/lora/index.css">
   <link rel="stylesheet" href="style.css">
@@ -17,6 +32,12 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="startup-screen">
+    <div class="loading-mark" aria-hidden="true">∑</div>
+    <div class="loading-title">VMO 2027</div>
+    <p class="loading-status" role="status">Đang tải thư viện…</p>
+  </div>
+  <div class="page-transition" aria-hidden="true"><span>∑</span></div>
   <a class="skip-link" href="#main-content">Đến nội dung</a>
   <header class="site-header">
     <button class="icon-button menu-button" id="menu-button" type="button" aria-label="Mở mục lục" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
@@ -27,7 +48,7 @@
       <a href="#vmo" data-nav="vmo">Đề VMO</a>
     </nav>
     <div class="header-tools">
-      <button class="icon-button mobile-search-button" id="mobile-search-button" type="button" aria-label="Tìm trong tài liệu"><span class="search-symbol" aria-hidden="true"></span></button>
+      <button class="icon-button header-search" id="header-search-button" type="button" aria-label="Tìm trong tài liệu" title="Tìm trong tài liệu" aria-keyshortcuts="Control+k Meta+k /"><span class="search-symbol" aria-hidden="true"></span></button>
       <a class="pdf-button" href="LT-VMO-2027.pdf" target="_blank" rel="noopener">Tài liệu PDF</a>
       <button class="icon-button" id="theme-button" type="button" aria-label="Bật giao diện tối" title="Đổi giao diện"><span aria-hidden="true">☾</span></button>
     </div>
@@ -38,7 +59,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Mục lục"></aside>
     <main class="main" id="main-content" tabindex="-1">
       <h1>Thư viện Toán VMO 2027</h1>
-      <p>Đang tải mục lục…</p>
+      <p id="startup-fallback" hidden>Không thể tải thư viện. <a class="reference" href="LT-VMO-2027.pdf">Mở tài liệu PDF</a>.</p>
       <noscript>Bật JavaScript để tra cứu và hiển thị công thức. <a href="LT-VMO-2027.pdf">Mở tài liệu PDF</a>.</noscript>
     </main>
   </div>
