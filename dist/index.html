@@ -6,6 +6,9 @@
   <meta name="description" content="Tra cứu chương, định lý, bổ đề và ví dụ từ tài liệu LT-VMO-2027.">
   <meta name="color-scheme" content="light dark">
   <title>VMO 2027 · Thư viện Toán</title>
+  <style>
+    .startup-screen, .page-transition { display: none; }
+  </style>
   <script>
     (() => {
       const root = document.documentElement;
@@ -15,9 +18,8 @@
       root.classList.add('is-loading');
       window.addEventListener('load', () => {
         const fallback = document.querySelector('#startup-fallback');
-        if (!fallback) return;
-        fallback.hidden = false;
-        root.classList.remove('is-loading');
+        if (fallback) fallback.hidden = false;
+        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-loading')));
       }, { once: true });
     })();
   </script>
@@ -48,7 +50,7 @@
       <a href="#vmo" data-nav="vmo">Đề VMO</a>
     </nav>
     <div class="header-tools">
-      <button class="icon-button header-search" id="header-search-button" type="button" aria-label="Tìm trong tài liệu" title="Tìm trong tài liệu" aria-keyshortcuts="Control+k Meta+k /"><span class="search-symbol" aria-hidden="true"></span></button>
+      <button class="icon-button header-search" id="mobile-search-button" type="button" aria-label="Tìm trong tài liệu" title="Tìm trong tài liệu" aria-keyshortcuts="Control+k Meta+k /"><span class="search-symbol" aria-hidden="true"></span></button>
       <a class="pdf-button" href="LT-VMO-2027.pdf" target="_blank" rel="noopener">Tài liệu PDF</a>
       <button class="icon-button" id="theme-button" type="button" aria-label="Bật giao diện tối" title="Đổi giao diện"><span aria-hidden="true">☾</span></button>
     </div>

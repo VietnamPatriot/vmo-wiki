@@ -65,7 +65,15 @@
     drawHero();
   }
 
-  setTheme(document.documentElement.dataset.theme);
+  function initialTheme() {
+    let theme = document.documentElement.dataset.theme;
+    if (!theme) {
+      try { theme = localStorage.getItem('vmo-theme'); } catch {}
+    }
+    return theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+
+  setTheme(initialTheme());
   themeButton.addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('vmo-theme', theme); } catch { /* The current page still changes theme. */ }
@@ -437,7 +445,7 @@
 
   function renderNavigation() {
     activeTransition?.cancel();
-    if (!reducedMotion.matches && !document.documentElement.classList.contains('is-loading')) {
+    if (pageTransition && !reducedMotion.matches && !document.documentElement.classList.contains('is-loading')) {
       activeTransition = pageTransition.animate(
         [{ opacity: 1 }, { opacity: 1, offset: .28 }, { opacity: 0 }],
         { duration: 180, easing: 'ease-out' }
@@ -523,7 +531,7 @@
     }
   }
 
-  document.querySelector('#header-search-button').addEventListener('click', focusSearch);
+  document.querySelector('#mobile-search-button').addEventListener('click', focusSearch);
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
